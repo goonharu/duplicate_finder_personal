@@ -1,5 +1,7 @@
 package io.muzoo.ssc;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
@@ -39,12 +41,9 @@ public class ListFiles extends SimpleFileVisitor<Path> {
 
                 String hash;
                 if ("bbb".equalsIgnoreCase(algorithm)) {
-                    // sum byte modulo
-                    long sum = 0;
-                    for (byte b : bytes) {
-                        sum += (b & 0xFF);
-                    }
-                    hash = Long.toString(sum % 1_000_000L);
+                    // Group by file size
+                    String sizeKey = Long.toString(attrs.size());
+                    hashToFileList.computeIfAbsent(sizeKey, k -> new ArrayList<>()).add(file);
                 } else {
                     String mdName = "md5".equalsIgnoreCase(algorithm) ? "MD5" : "SHA-256";
                     MessageDigest md = MessageDigest.getInstance(mdName);
@@ -54,9 +53,8 @@ public class ListFiles extends SimpleFileVisitor<Path> {
                     StringBuilder sb = new StringBuilder();
                     for (byte b : digest) sb.append(String.format("%02x", b));
                     hash = sb.toString();
+                    hashToFileList.computeIfAbsent(hash, k -> new ArrayList<>()).add(file);
                 }
-                // Store in map
-                hashToFileList.computeIfAbsent(hash, k -> new ArrayList<>()).add(file);
             }
         } catch (Exception e){
             e.printStackTrace();
@@ -76,8 +74,59 @@ public class ListFiles extends SimpleFileVisitor<Path> {
         return totalSize;
     }
 
+    // Compare two files byte-by-byte
+    private boolean filesAreEqual(Path f1, Path f2) throws IOException {
+        try (InputStream is1 = Files.newInputStream(f1);
+             InputStream is2 = Files.newInputStream(f2)) {
+
+            int b1, b2;
+            while ((b1 = is1.read()) != -1) {
+                b2 = is2.read();
+                if (b1 != b2) return false;
+            }
+            return is2.read() == -1;
+        }
+    }
+
+    public Map<String, List<Path>> getDuplicatesBBB() {
+        Map<String, List<Path>> duplicates = new HashMap<>();
+
+        for (List<Path> sameSizeFiles: hashToFileList.values()) {
+            if (sameSizeFiles.size() < 2) continue;
+
+            boolean[] visited = new boolean[sameSizeFiles.size()];
+
+            for (int i = 0; i < sameSizeFiles.size(); i++) {
+                if (visited[i]) continue;
+
+                List<Path> group = new ArrayList<>();
+                group.add(sameSizeFiles.get(i));
+
+                for (int j = i + 1; j < sameSizeFiles.size(); j++) {
+                    if (visited[j]) continue;
+                    try {
+                        if (filesAreEqual(sameSizeFiles.get(i), sameSizeFiles.get(j))) {
+                            group.add(sameSizeFiles.get(j));
+                            visited[j] = true;
+                        }
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
+                }
+
+                if (group.size() > 1) {
+                    duplicates.put(group.get(0).toString(), group);
+                }
+            }
+        }
+        return duplicates;
+    }
+
     // Get duplicates
     public Map<String, List<Path>> getDuplicates() {
+        if ("bbb".equalsIgnoreCase(algorithm)) {
+            return getDuplicatesBBB();
+        }
         Map<String, List<Path>> duplicates = new HashMap<>();
         for (Map.Entry<String, List<Path>> entry: hashToFileList.entrySet()) {
             if (entry.getValue().size() > 1) {
