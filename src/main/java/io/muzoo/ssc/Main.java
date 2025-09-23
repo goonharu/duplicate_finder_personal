@@ -29,7 +29,7 @@ public class Main extends SscAssignment {
               .longOpt("algorithm")
               .hasArg(true)
               .argName("algorithm")
-              .desc("Specify the algorithm to use: bbb, md5, sha256 (default: md5)")
+              .desc("Specify the algorithm to use: bbb, md5, sha256")
               .build());
       options.addOption(Option.builder("f")
               .hasArg(true)
@@ -41,6 +41,7 @@ public class Main extends SscAssignment {
       HelpFormatter formatter = new HelpFormatter();
       CommandLine cmd;
 
+      // Command Parser
       try {
           cmd = parser.parse(options, args);
       } catch (MissingOptionException | MissingArgumentException e) {
@@ -63,7 +64,7 @@ public class Main extends SscAssignment {
       }
 
       // Determine algorithm
-      String alg = cmd.getOptionValue("a", "md5").toLowerCase();
+      String alg = cmd.getOptionValue("a").toLowerCase();
       if (!alg.equals("bbb") && !alg.equals("md5") && !alg.equals("sha256")) {
           System.out.println("Unsupported algorithm: " + alg);
           System.out.println("Supported: bbb, md5, sha256");
