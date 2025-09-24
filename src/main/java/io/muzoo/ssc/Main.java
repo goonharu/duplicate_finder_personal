@@ -63,6 +63,33 @@ public class Main extends SscAssignment {
           return;
       }
 
+        // Compute & print stats
+        StatsVisitor statsVisitor = new StatsVisitor(folderPath);
+        try {
+            Files.walkFileTree(folderPath, statsVisitor);
+        } catch (IOException e) {
+            System.out.println("Error walking folder for stats: " + e.getMessage());
+            e.printStackTrace();
+            return;
+        }
+
+        // Print stats
+        System.out.println("Total Files: " + String.format("%,d", statsVisitor.getFileCount()));
+        System.out.println("Total Folders: " + String.format("%,d", statsVisitor.getFolderCount()));
+        System.out.println("Total size (bytes): " + String.format("%,d", statsVisitor.getTotalSize()));
+
+      // Check if -c and -p and -a is called
+      if (!(cmd.hasOption("c") && !cmd.hasOption("p")) && !cmd.hasOption("a")) {
+          return;
+      }
+
+      // Check if -c or -p is used, but no -a provided
+      if ((cmd.hasOption("c") || cmd.hasOption("p")) && !cmd.hasOption("a")) {
+          System.out.println("Error: You must specify an algorithm with -a when using -c or -p.\n");
+          formatter.printHelp("java -jar DuplicateFinder.jar [options]", options);
+          return;
+      }
+
       // Determine algorithm
       String alg = cmd.getOptionValue("a").toLowerCase();
       if (!alg.equals("bbb") && !alg.equals("md5") && !alg.equals("sha256")) {
@@ -88,11 +115,6 @@ public class Main extends SscAssignment {
           e.printStackTrace();
           return;
       }
-
-      // Print total stats
-      System.out.println("Total Files: " + String.format("%,d", visitor.getFileCount()));
-      System.out.println("Total Folders: " + String.format("%,d", visitor.getFolderCount()));
-      System.out.println("Total size (bytes): " + String.format("%,d", visitor.getTotalSize()));
 
       Map<String, List<Path>> duplicates = visitor.getDuplicates();
 
