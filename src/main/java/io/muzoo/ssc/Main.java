@@ -9,19 +9,6 @@ import java.util.*;
 public class Main extends SscAssignment {
 
   public static void main(String[] args) {
-//      System.out.println("Hello World");
-//      Path startPath = Paths.get("/Users/h.goon/Desktop/Muic/Second_Year/T2/SSC/test_env/DuplicateFinderTest");
-//      ListFiles visitor = new ListFiles();
-//
-//      // Walking the file tree, and counting + checking file path
-//      try {
-//          Files.walkFileTree(startPath, visitor);
-//          System.out.println("Total Files " + visitor.getFileCount());
-//      } catch (IOException e) {
-//          e.printStackTrace();
-//      }
-//
-
       Options options = new Options();
       options.addOption("c", "count-duplicates", false, "Print the total count of duplicate files");
       options.addOption("p", "print", false, "Print relative paths of all duplicates grouped together");
