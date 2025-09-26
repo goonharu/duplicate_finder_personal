@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.nio.file.*;
 import org.apache.commons.cli.*;
 import java.util.*;
+import java.util.logging.Logger;
+import java.util.logging.Level;
 
 
 public class Main extends SscAssignment {
+
+    private static final Logger logger = Logger.getLogger(Main.class.getName());
 
   public static void main(String[] args) {
       Options options = new Options();
@@ -32,12 +36,12 @@ public class Main extends SscAssignment {
       try {
           cmd = parser.parse(options, args);
       } catch (MissingOptionException | MissingArgumentException e) {
-          System.out.println("Error: " + e.getMessage() + "\n");
-          formatter.printHelp("java -jar DuplicateFinder.jar [options]", options);
+          logger.log(Level.SEVERE, "Error reading arguments: " + e.getMessage(), e);
+          formatter.printHelp("java -jar *.jar [options]", options);
           return;
       } catch (ParseException e) {
-          System.out.println(e.getMessage());
-          formatter.printHelp("Duplicate Finder", options);
+          logger.log(Level.SEVERE, "Error parsing command line: " + e.getMessage(), e);
+          formatter.printHelp("java -jar *.jar [options]", options);
           return;
       }
 
@@ -46,7 +50,7 @@ public class Main extends SscAssignment {
 
       // Invalid File || Folder
       if (!Files.exists(folderPath) || !Files.isDirectory(folderPath)) {
-          System.out.println("Provided path does not exist or is not a directory: " + folderPath);
+          logger.severe("Provided path does not exist or is not a directory: " + folderPath);
           return;
       }
 
@@ -55,8 +59,7 @@ public class Main extends SscAssignment {
         try {
             Files.walkFileTree(folderPath, statsVisitor);
         } catch (IOException e) {
-            System.out.println("Error walking folder for stats: " + e.getMessage());
-            e.printStackTrace();
+            logger.log(Level.SEVERE, "Error walking folder for stats", e);
             return;
         }
 
@@ -72,24 +75,23 @@ public class Main extends SscAssignment {
 
       // Check if -c or -p is used, but no -a provided
       if ((cmd.hasOption("c") || cmd.hasOption("p")) && !cmd.hasOption("a")) {
-          System.out.println("Error: You must specify an algorithm with -a when using -c or -p.\n");
-          formatter.printHelp("java -jar DuplicateFinder.jar [options]", options);
+          logger.severe("You must specify an algorithm with -a when using -c or -p.");
+          formatter.printHelp("java -jar *.jar [options]", options);
           return;
       }
 
       // Determine algorithm
       String alg = cmd.getOptionValue("a").toLowerCase();
       if (!alg.equals("bbb") && !alg.equals("md5") && !alg.equals("sha256")) {
-          System.out.println("Unsupported algorithm: " + alg);
-          System.out.println("Supported: bbb, md5, sha256");
+          logger.severe("Unsupported algorithm: " + alg + ". Supported: bbb, md5, sha256");
           return;
       }
 
       // Case for extra arguments
       String[] leftover = cmd.getArgs();
       if (leftover.length > 0) {
-          System.out.println("Unexpected argument(s): " + String.join(" ", leftover));
-          formatter.printHelp("java -jar DuplicateFinder.jar [options]", options);
+          logger.severe("Unexpected argument(s): " + String.join(" ", leftover));
+          formatter.printHelp("java -jar *.jar [options]", options);
           return;
       }
 
@@ -98,8 +100,7 @@ public class Main extends SscAssignment {
       try {
          Files.walkFileTree(folderPath, visitor);
       } catch (IOException e) {
-          System.out.println("Error walking folder: " + e.getMessage());
-          e.printStackTrace();
+          logger.log(Level.SEVERE, "Error walking folder", e);
           return;
       }
 
@@ -107,9 +108,9 @@ public class Main extends SscAssignment {
 
       if (cmd.hasOption("c")) {
           // Count the Duplicate Groups
-          int DuplicateFileCount = duplicates.values().stream().mapToInt(List::size).sum();
+//          int DuplicateFileCount = duplicates.values().stream().mapToInt(List::size).sum();
           System.out.println("Duplicate Groups: " + duplicates.size());
-          System.out.println("Total Files involved in duplicates: " + DuplicateFileCount);
+//          System.out.println("Total Files involved in duplicates: " + DuplicateFileCount);
       }
 
       // Print out the Duplicate Groups
