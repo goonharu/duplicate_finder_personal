@@ -6,18 +6,24 @@ import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.logging.Logger;
+import java.util.logging.Level;
 
 public class ListFiles extends SimpleFileVisitor<Path> {
 
-    private Path startPath;
-    private final String algorithm;
-    private Map<String, List<Path>> hashToFileList = new HashMap<>();
-    private int fileCount = 0;
-    private int folderCount = 0;
-    private int totalSize = 0;
+    private static final Logger logger = Logger.getLogger(ListFiles.class.getName());
 
-    public ListFiles(String algorithm, Path startPath) {
-        this.algorithm = algorithm == null ? "md5" : algorithm.toLowerCase();
+    private Path startPath;
+
+    private Map<String, List<Path>> hashToFileList = new HashMap<>();
+    private final List<Path> allfiles = new ArrayList<>();
+    private final Map<Long, List<Path>> sizeMap = new HashMap<>();
+
+    private static int fileCount = 0;
+    private static int folderCount = 0;
+    private static int totalSize = 0;
+
+    public ListFiles(Path startPath) {
         this.startPath = startPath;
     }
 
@@ -32,46 +38,65 @@ public class ListFiles extends SimpleFileVisitor<Path> {
     @Override
     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
         try {
-            // to ignore files like .DS_Store
             if (!Files.isHidden(file)) {
                 fileCount++;
-                totalSize += attrs.size(); // file size in byte
+                totalSize += attrs.size();
+                allfiles.add(file);
+                sizeMap.computeIfAbsent(attrs.size(), k -> new ArrayList<>()).add(file);
+            }
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Could not access file: " + file, e);
+        }
+        return FileVisitResult.CONTINUE;
+    }
 
-                byte[] bytes = Files.readAllBytes(file);
+    // Stats getter
+    public static int getFileCount() {
+        return fileCount;
+    }
 
-                String hash;
-                if ("bbb".equalsIgnoreCase(algorithm)) {
-                    // Group by file size
-                    String sizeKey = Long.toString(attrs.size());
-                    hashToFileList.computeIfAbsent(sizeKey, k -> new ArrayList<>()).add(file);
-                } else {
-                    String mdName = "md5".equalsIgnoreCase(algorithm) ? "MD5" : "SHA-256";
-                    MessageDigest md = MessageDigest.getInstance(mdName);
+    public static int getFolderCount() {
+        return folderCount;
+    }
+
+    public static long getTotalSize() {
+        return totalSize;
+    }
+
+    // Compute duplicates given algorithm
+    public Map<String, List<Path>> getDuplicates(String algorithm) {
+        if ("bbb".equalsIgnoreCase(algorithm)) {
+            return getDuplicatesBBB();
+        } else {
+            return getDuplicatesHash(algorithm);
+        }
+    }
+
+    private Map<String, List<Path>> getDuplicatesHash(String algorithm) {
+        Map<String, List<Path>> duplicates = new HashMap<>();
+        try {
+            String mdName = "md5".equalsIgnoreCase(algorithm) ? "MD5" : "SHA-256";
+            MessageDigest md = MessageDigest.getInstance(mdName);
+            for (Path file : allfiles) {
+                try {
+                    byte[] bytes = Files.readAllBytes(file);
                     byte[] digest = md.digest(bytes);
 
                     // Convert digest to hex string
                     StringBuilder sb = new StringBuilder();
                     for (byte b : digest) sb.append(String.format("%02x", b));
-                    hash = sb.toString();
-                    hashToFileList.computeIfAbsent(hash, k -> new ArrayList<>()).add(file);
+                    duplicates.computeIfAbsent(sb.toString(), k -> new ArrayList<>()).add(file);
+                } catch (IOException e) {
+                    logger.log(Level.WARNING, "Could not read file for hashing: " + file, e);
                 }
             }
-        } catch (Exception e){
-            e.printStackTrace();
+        } catch (Exception e) {
+            logger.log(Level.SEVERE, "Error initializing MessageDigest", e);
         }
-        return FileVisitResult.CONTINUE;
-    }
 
-    public int getFileCount() {
-        return fileCount;
-    }
-
-    public int getFolderCount() {
-        return folderCount;
-    }
-
-    public long getTotalSize() {
-        return totalSize;
+        // Remove non-duplicates
+        duplicates.entrySet().removeIf(entry -> entry.getValue().size() < 2);
+        return duplicates;
     }
 
     // Compare two files byte-by-byte
@@ -88,10 +113,11 @@ public class ListFiles extends SimpleFileVisitor<Path> {
         }
     }
 
+    // BBB Algorithm
     public Map<String, List<Path>> getDuplicatesBBB() {
         Map<String, List<Path>> duplicates = new HashMap<>();
 
-        for (List<Path> sameSizeFiles: hashToFileList.values()) {
+        for (List<Path> sameSizeFiles: sizeMap.values()) {
             if (sameSizeFiles.size() < 2) continue;
 
             boolean[] visited = new boolean[sameSizeFiles.size()];
@@ -110,7 +136,7 @@ public class ListFiles extends SimpleFileVisitor<Path> {
                             visited[j] = true;
                         }
                     } catch (IOException e) {
-                        e.printStackTrace();
+                        logger.log(Level.WARNING, "Could not compare files: " + sameSizeFiles.get(i) + "and" + sameSizeFiles.get(j), e);
                     }
                 }
 
@@ -121,20 +147,5 @@ public class ListFiles extends SimpleFileVisitor<Path> {
         }
         return duplicates;
     }
-
-    // Get duplicates
-    public Map<String, List<Path>> getDuplicates() {
-        if ("bbb".equalsIgnoreCase(algorithm)) {
-            return getDuplicatesBBB();
-        }
-        Map<String, List<Path>> duplicates = new HashMap<>();
-        for (Map.Entry<String, List<Path>> entry: hashToFileList.entrySet()) {
-            if (entry.getValue().size() > 1) {
-                duplicates.put(entry.getKey(), entry.getValue());
-            }
-        }
-        return duplicates;
-    }
-
 
 }

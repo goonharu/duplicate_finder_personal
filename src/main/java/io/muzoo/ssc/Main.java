@@ -36,11 +36,12 @@ public class Main extends SscAssignment {
       try {
           cmd = parser.parse(options, args);
       } catch (MissingOptionException | MissingArgumentException e) {
-          logger.log(Level.SEVERE, "Error reading arguments: " + e.getMessage(), e);
+          // should i print the e or not?
+          logger.log(Level.SEVERE, "Error reading arguments: " + e.getMessage());
           formatter.printHelp("java -jar *.jar [options]", options);
           return;
       } catch (ParseException e) {
-          logger.log(Level.SEVERE, "Error parsing command line: " + e.getMessage(), e);
+          logger.log(Level.SEVERE, "Error parsing command line: " + e.getMessage());
           formatter.printHelp("java -jar *.jar [options]", options);
           return;
       }
@@ -54,22 +55,22 @@ public class Main extends SscAssignment {
           return;
       }
 
-        // Compute & print stats
-        StatsVisitor statsVisitor = new StatsVisitor(folderPath);
-        try {
-            Files.walkFileTree(folderPath, statsVisitor);
-        } catch (IOException e) {
-            logger.log(Level.SEVERE, "Error walking folder for stats", e);
-            return;
-        }
+      // Walk the FileTree using the specified algorithm
+      ListFiles visitor = new ListFiles(folderPath);
+      try {
+         Files.walkFileTree(folderPath, visitor);
+      } catch (IOException e) {
+          logger.log(Level.SEVERE, "Error walking folder", e);
+          return;
+      }
 
-        // Print stats
-        System.out.println("Total Files: " + String.format("%,d", statsVisitor.getFileCount()));
-        System.out.println("Total Folders: " + String.format("%,d", statsVisitor.getFolderCount()));
-        System.out.println("Total size (bytes): " + String.format("%,d", statsVisitor.getTotalSize()));
+      // Print stats
+      System.out.println("Total Files: " + String.format("%,d", ListFiles.getFileCount()));
+      System.out.println("Total Folders: " + String.format("%,d", ListFiles.getFolderCount()));
+      System.out.println("Total size (bytes): " + String.format("%,d", ListFiles.getTotalSize()));
 
-      // Check if -c and -p and -a is called
-      if (!(cmd.hasOption("c") && !cmd.hasOption("p")) && !cmd.hasOption("a")) {
+      // Check if -c and -p and -a is not called
+      if (!cmd.hasOption("c") && !cmd.hasOption("p") && !cmd.hasOption("a")) {
           return;
       }
 
@@ -95,22 +96,10 @@ public class Main extends SscAssignment {
           return;
       }
 
-      // Walk the FileTree using the specified algorithm
-      ListFiles visitor = new ListFiles(alg, folderPath);
-      try {
-         Files.walkFileTree(folderPath, visitor);
-      } catch (IOException e) {
-          logger.log(Level.SEVERE, "Error walking folder", e);
-          return;
-      }
-
-      Map<String, List<Path>> duplicates = visitor.getDuplicates();
+      Map<String, List<Path>> duplicates = visitor.getDuplicates(alg);
 
       if (cmd.hasOption("c")) {
-          // Count the Duplicate Groups
-//          int DuplicateFileCount = duplicates.values().stream().mapToInt(List::size).sum();
           System.out.println("Duplicate Groups: " + duplicates.size());
-//          System.out.println("Total Files involved in duplicates: " + DuplicateFileCount);
       }
 
       // Print out the Duplicate Groups
